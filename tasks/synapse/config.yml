@@ -1,0 +1,112 @@
+---
+###############################################################################
+# Matrix Synapse Configuration
+###############################################################################
+# Configure Matrix Synapse. All settings are saved in conf.d to persist across
+# reboots and override options in homeserver.yaml. 'yml' extensions are ignored
+# by matrix-synapse server.
+#
+# Extensions are written to xtensions.yaml and rendered directly as yaml. These
+# override homserver.yaml and other conf.d settings based on alphabetical load
+# order.
+#
+# Args:
+#   _matrix_confd: str full path to config directory.
+#   _matrix_synapse_new_user: str venv command for creating a new matrix user.
+#
+# Reference:
+# * https://matrix-org.github.io/synapse/latest/setup/installation.html#debianubuntu
+# * https://matrix-org.github.io/synapse/latest/usage/configuration/homeserver_sample_config.html
+
+- name: 'config | set homeserver signing key'
+  ansible.builtin.template:
+    src: 'synapse/homeserver.signing.key.j2'
+    dest: '{{ matrix_default_install_dir }}/homeserver.signing.key'
+    owner: '{{ matrix_user }}'
+    group: '{{ matrix_group }}'
+    mode:  0644
+  when: matrix_synapse_homeserver_signing_key|length > 0
+
+- name: 'config | obtain current homeserver signing key'
+  ansible.builtin.slurp:
+    src: '{{ matrix_default_install_dir }}/homeserver.signing.key'
+  register: _matrix_signing_key
+
+# Debian always regenerates on update; keep seperate and manage.
+- name: 'config | set server name'
+  ansible.builtin.template:
+    src: 'synapse/server_name.yaml.j2'
+    dest: '{{ _matrix_confd }}/server_name.yaml'
+    owner: '{{ matrix_user }}'
+    group: 'root'
+    mode:  0640
+  notify: 'reload synapse'
+
+# Debian always regenerates on update; keep seperate and manage.
+- name: 'config | set report stats'
+  ansible.builtin.template:
+    src: 'synapse/report_stats.yaml.j2'
+    dest: '{{ _matrix_confd }}/report_stats.yaml'
+    owner: '{{ matrix_user }}'
+    group: 'root'
+    mode:  0640
+  notify: 'reload synapse'
+
+- name: 'config | set db options'
+  ansible.builtin.template:
+    src: 'synapse/db.yaml.j2'
+    dest: '{{ _matrix_confd }}/db.yaml'
+    owner: '{{ matrix_user }}'
+    group: 'root'
+    mode:  0640
+  notify: 'reload synapse'
+
+- name: 'config | set server options'
+  ansible.builtin.template:
+    src: 'synapse/server.yaml.j2'
+    dest: '{{ _matrix_confd }}/server.yaml'
+    owner: '{{ matrix_user }}'
+    group: 'root'
+    mode:  0640
+  notify: 'reload synapse'
+
+- name: 'config | set extensions options'
+  ansible.builtin.template:
+    src: 'synapse/xtensions.yaml.j2'
+    dest: '{{ _matrix_confd }}/xtensions.yaml'
+    owner: '{{ matrix_user }}'
+    group: 'root'
+    mode:  0640
+  notify: 'reload synapse'
+  when: matrix_synapse_extensions|length > 0
+
+- name: 'config | remove unsued extensions'
+  ansible.builtin.file:
+    path: '{{ _matrix_confd }}/xtensions.yaml'
+    state: 'absent'
+  notify: 'reload synapse'
+  when: matrix_synapse_extensions|length == 0
+
+- name: 'config | force service restart to enable registration keys'
+  ansible.builtin.meta: flush_handlers
+
+# Existing users will fail with exit code 1.
+- name: 'config | set initial users'
+  ansible.builtin.shell: |
+    {{ _matrix_synapse_new_user }} --user '{{ item.user }}' --password '{{ item.pass }}' {% if item.type|default("")|length > 0 %}--user_type '{{ item.type }}'{% endif %} {% if item.admin %}--admin{% else %}--no-admin{% endif %} --shared-secret '{{ matrix_synapse_registration_shared_secret }}' http://localhost:8008
+  changed_when: false
+  failed_when: false
+  become: true
+  # Reference: https://github.com/ansible/ansible/issues/16048#issuecomment-229012509
+  vars:
+    ansible_ssh_pipelining: true
+  loop: '{{ matrix_synapse_users }}'
+  when: matrix_synapse_users|length > 0
+  no_log: true # password
+
+- name: 'config | SIGNING KEY STORAGE WARNING'
+  ansible.builtin.debug:
+    msg: |
+      Set matrix_synapse_homeserver_signing_key to:
+
+      {{ _matrix_signing_key.content|b64decode }}

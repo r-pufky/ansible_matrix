@@ -1,0 +1,115 @@
+---
+###############################################################################
+# Check DNS Records
+###############################################################################
+# Ensure required matrix DNS records exist and can be resolved correctly.
+#
+# Ensure A record is created for FQDN (matrix.example.com) name mapping to a
+# public IP. Confirm that this public IP is the current public IP for the
+# matrix server.
+#
+#   matrix.example.com. A 300 X.X.X.X
+#
+# Ensure SRV record is created that directs matrix service lookups to the
+# matrix subdomain (matrix.example.com).
+#
+#   _matrix._tcp.example.com. 3600 IN SRV 10 0 8448 matrix.example.com.
+#
+# Args:
+#   _matrix_public_ip: str current public ip.
+#   _matrix_private_ip: str current private ip.
+#   _matrix_srv_fqdn: str SRV record FQDN for matrix node.
+#   _matrix_subdomain_fqdn: str subdomain FQDN for matrix node.
+#
+# Reference:
+# * http://silvio.github.io/docker-matrix/Example.configs.html
+
+- name: 'config | query authoritative name server for {{ matrix_synapse_server_name }}'
+  ansible.builtin.command: 'dig {{ matrix_synapse_server_name }}. NS +short'
+  register: _matrix_dns_ns_query
+  changed_when: false
+  failed_when: _matrix_dns_ns_query.stdout|length == 0
+
+- name: 'config | set validation tests'
+  ansible.builtin.set_fact:
+    _matrix_dns_ns: '{{ _matrix_dns_ns_query.stdout_lines[0] }}'
+
+- name: 'config | check matrix DNS settings'
+  block:
+    - name: 'config | setup dns test'
+      ansible.builtin.set_fact:
+        _matrix_dns_retries: '{{ 0 if _matrix_dns_retries is undefined else _matrix_dns_retries|int + 1 }}'
+
+    - name: 'config | query SRV record ({{ _matrix_srv_fqdn }})'
+      ansible.builtin.command: 'dig @{{ _matrix_dns_ns }} {{ _matrix_srv_fqdn }}. srv +short'
+      register: _matrix_dns_srv_query
+      changed_when: false
+
+    - name: 'config | query A record ({{ _matrix_subdomain_fqdn }})'
+      ansible.builtin.command: 'dig @{{ _matrix_dns_ns }} {{ _matrix_subdomain_fqdn }}. a +short'
+      register: _matrix_dns_a_query
+      changed_when: false
+
+    - name: 'config | sanitize results'
+      ansible.builtin.set_fact:
+        _matrix_dns_srv:     '{{ _matrix_dns_srv_query.stdout|split(" ")|last }}'
+        _matrix_dns_a:       '{{ _matrix_dns_a_query.stdout }}'
+        _matrix_dns_a_valid: '["127.0.0.1", "{{ _matrix_private_ip }}", "{{ _matrix_public_ip }}"]'
+
+    - name: 'config | MANUAL ACTION REQUIRED'
+      ansible.builtin.debug:
+        msg: |
+          Query Results
+          -------------
+            SRV record:         {{ _matrix_dns_srv }}
+            A record:           {{ _matrix_dns_a }}
+            Detected public IP: {{ _matrix_public_ip }}
+
+          DNS Records
+          -----------
+            Set the following DNS records on your provider:
+
+              SRV Record: {{ _matrix_srv_fqdn }}.    3600    IN    SRV    10 0 8448 {{ _matrix_subdomain_fqdn }}.
+              A Record:   {{ _matrix_subdomain_fqdn }}    A    300    {{ _matrix_public_ip }}
+
+          Errors
+          ------
+            A record must point to the current public ip.
+
+                Valid results: {{ _matrix_dns_a_valid|join(', ') }}
+
+              If the A record returns an internal IP, check DNAT rules / DNS servers;
+              queries are being captured and responses re-written -- you must manually
+              validate that the authoritative DNS server is set correctly.
+
+              These results will be accepted as valid reponses.
+
+            SRV record must point to the current subdomain in the A record.
+
+          ACTIONS
+          -------
+            Confirm records have been created and continue to validate.
+
+    - name: 'config | pause until manually confirmed'
+      ansible.builtin.pause:
+        echo: false
+
+    - name: 'config | verify dns records'
+      ansible.builtin.meta: noop
+      # SRV record must exist and point to the correct subdomain
+      # subdomain A record must exist
+      # subdomain A record must point to public ip
+      failed_when: >
+        _matrix_dns_srv != _matrix_subdomain_fqdn }} + '.' or
+        _matrix_dns_a|length == 0 or
+        _matrix_dns_a in _matrix_dns_a_valid
+  rescue:
+    - name: 'config | maximum number of retries exceeded, failing setup'
+      ansible.builtin.fail:
+        msg: |
+          Matrix DNS records could not be confirmed. Please check that your DNS
+          changes have propagated. These can take up to 24 hours.
+      when: _matrix_dns_retries|int == 5
+
+    # recursively include until confirmed.
+    - ansible.builtin.include_tasks: check_dns.yml

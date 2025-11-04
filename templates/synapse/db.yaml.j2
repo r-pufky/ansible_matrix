@@ -1,0 +1,18 @@
+---
+# https://matrix-org.github.io/synapse/latest/usage/configuration/homeserver_sample_config.html
+
+database:
+  name: '{% if matrix_synapse_db_postgres %}psycopg2{% else %}sqlite3{% endif %}'
+  txn_limit: {{ matrix_synapse_db_transaction_limit|default(0) }}
+  args:
+    database: '{{ matrix_synapse_db_database|default("synapse") }}'
+{% if matrix_synapse_db_postgres %}
+    user: '{{ matrix_synapse_db_user|default("synapse") }}'
+    password: '{{ matrix_synapse_db_password|default(lookup("ansible.builtin.password", "/dev/null", length=50)) }}'
+    host: '{{ matrix_synapse_db_host|default("localhost") }}'
+    cp_min: {{ matrix_synapse_db_cp_min|default(5) }}
+    cp_max: {{ matrix_synapse_db_cp_max|default(10) }}
+    keepalives_idle: {{ matrix_synapse_db_keepalives_idle|default(10) }}
+    keepalives_interval: {{ matrix_synapse_db_keepalives_interval|default(10) }}
+    keepalives_count: {{ matrix_synapse_db_keepalives_count|default(3) }}
+{% endif %}

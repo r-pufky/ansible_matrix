@@ -1,0 +1,6 @@
+---
+- ansible.builtin.include_tasks: core.yml
+- ansible.builtin.include_tasks: check_dns.yml
+  when: matrix_dns_check
+- ansible.builtin.include_tasks: manage_users.yml
+- ansible.builtin.include_tasks: synapse/main.yml

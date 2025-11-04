@@ -1,0 +1,38 @@
+---
+###############################################################################
+# Matrix Packages
+###############################################################################
+# Install packages.
+#
+# Reference:
+# * https://matrix-org.github.io/synapse/latest/setup/installation.html
+
+- name: 'packages | add packages (may take a while)'
+  ansible.builtin.debug:
+    msg: |
+      Packages are being installed. This will take a few minutes.
+
+- name: 'packages | install dependencies'
+  ansible.builtin.apt:
+    name: '{{ matrix_synapse_default_packages }}'
+    state: 'latest'
+    update_cache: true
+    install_recommends: true
+
+- name: 'packages | add matrix repo key'
+  ansible.builtin.apt_key:
+    url: '{{ matrix_gpg_key_url }}'
+    id: '{{ matrix_gpg_key_id }}'
+    state: 'present'
+
+- name: 'packages | add matrix signed binary repo'
+  ansible.builtin.apt_repository:
+    repo: 'deb [signed-by={{ matrix_gpg_key_id }}] https://packages.matrix.org/debian/ {{ ansible_distribution_release }} main'
+    filename: 'matrix'
+    state: 'present'
+    update_cache: true
+
+- name: 'packages | matrix synapse'
+  ansible.builtin.apt:
+    name: 'matrix-synapse-py3'
+    state: 'latest'

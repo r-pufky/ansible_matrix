@@ -1,0 +1,11 @@
+---
+###############################################################################
+# Matrix Handlers
+###############################################################################
+
+- name: 'reload synapse'
+  ansible.builtin.systemd:
+    name: 'matrix-synapse'
+    state: 'restarted'
+    enabled: true
+    daemon_reload: true

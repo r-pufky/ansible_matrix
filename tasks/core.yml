@@ -1,0 +1,37 @@
+---
+###############################################################################
+# Matrix Core
+###############################################################################
+# Caculate core matrix variables for installation and upgrade.
+#
+# Generates:
+#   _matrix_confd: str full path to config directory.
+#   _matrix_venv: str full path to debain synapse package virtual env.
+#   _matrix_public_ip: str current public ip.
+#   _matrix_private_ip: str current private ip.
+#   _matrix_synapse_new_user: str venv command for creating a new matrix user.
+#   _matrix_srv_fqdn: str SRV record FQDN for matrix node.
+#   _matrix_subdomain_fqdn: str subdomain FQDN for matrix node.
+#
+# Reference:
+# * https://github.com/matrix-org
+# * https://matrix-org.github.io/synapse/latest/setup/installation.html#debianubuntu
+# * https://matrix-org.github.io/synapse/latest/usage/configuration/homeserver_sample_config.html
+
+- name: 'config | determine external IP' # noqa command-instead-of-module query directly instead of using community.general.ipify_facts
+  ansible.builtin.command: 'curl ifconfig.me'
+  register: _matrix_external_ip
+  changed_when: false
+
+- name: 'core | generate install configuration'
+  ansible.builtin.set_fact:
+    _matrix_confd: '{{ matrix_default_install_dir }}/conf.d'
+    _matrix_venv: '/opt/venvs/matrix-synapse'
+    _matrix_private_ip: '{{ ansible_default_ipv4.address|default(ansible_all_ipv4_addresses[0]) }}'
+    _matrix_public_ip: '{{ _matrix_external_ip.stdout }}'
+    _matrix_srv_fqdn: '_matrix._tcp.{{ matrix_synapse_server_name }}'
+    _matrix_subdomain_fqdn: '{{ matrix_synapse_subdomain }}.{{ matrix_synapse_server_name }}'
+
+- name: 'core | generate commands'
+  ansible.builtin.set_fact:
+    _matrix_synapse_new_user: '{{ _matrix_venv }}/bin/python3 {{ _matrix_venv }}/bin/register_new_matrix_user'

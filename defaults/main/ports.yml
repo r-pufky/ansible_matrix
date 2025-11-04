@@ -1,0 +1,24 @@
+---
+###############################################################################
+# Ports Configuration
+###############################################################################
+# Ports should be managed externally via an OS role.
+#
+# Assume hostile node on network. It may be pertinent to add additional
+# outbound blocking rules to prevent local network access.
+#
+# Reference:
+# * https://docs.ansible.com/ansible/latest/collections/community/general/ufw_module.html
+# * https://matrix.org/faq/#what-ports-do-i-have-to-open-up-to-join-the-global-matrix-federation%3F
+
+ports:
+  - proto: 'tcp'
+    from_ip: 'any'
+    to_port: 8008
+    direction: 'in'
+    comment: 'matrix client connection'
+  - proto: 'tcp'
+    from_ip: 'any'
+    to_port: 8448
+    direction: 'in'
+    comment: 'matrix federated connection'

@@ -1,0 +1,35 @@
+---
+###############################################################################
+# Manager Matrix Users
+###############################################################################
+# Check if user exists and create if enabled.
+#
+# Args:
+#   matrix_user: string matrix username.
+#   matrix_group: string matrix group.
+#   matrix_create_user: boolean true to create role default user.
+#   matrix_default_user: dict containing builitin.user options for matrix.
+#   matrix_default_group: dict containing builitin.group options for matrix.
+
+- name: 'manage users | confirm user exists'
+  ansible.builtin.command: 'id {{ matrix_user }}'
+  register: _matrix_user_exists
+  changed_when: _matrix_user_exists.rc > 0
+  failed_when: false
+
+- name: 'manage users | create matrix user (logins disabled)'
+  ansible.builtin.user:
+    name: '{{ matrix_default_user.name }}'
+    group: '{{ matrix_default_user.group }}'
+    uid: '{{ matrix_default_user.uid }}'
+    shell: '{{ matrix_default_user.shell }}'
+    home: '{{ matrix_default_user.home }}'
+    comment: '{{ matrix_default_user.comment }}'
+    create_home: '{{ matrix_default_user.create_home }}'
+    password: '{{ matrix_default_user.password }}'
+    password_lock: '{{ matrix_default_user.password_lock }}'
+    update_password: '{{ matrix_default_user.update_password }}'
+    expires: '{{ matrix_default_user.expires }}'
+    system: '{{ matrix_default_user.system }}'
+    state: 'present'
+  when: matrix_create_user and _matrix_user_exists.rc != 0

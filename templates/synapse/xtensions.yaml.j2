@@ -1,0 +1,7 @@
+---
+# Named to always load last and override any other defined values.
+# https://matrix-org.github.io/synapse/latest/usage/configuration/homeserver_sample_config.html
+
+{% if matrix_synapse_extensions|length > 0 %}
+{{ matrix_synapse_extensions|to_nice_yaml(indent=2) }}
+{% endif %}

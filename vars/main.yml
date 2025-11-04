@@ -1,0 +1,82 @@
+---
+###############################################################################
+# Default Matrix Package Dependencies
+###############################################################################
+# Default required packages for Matrix install. Matrix Python requires C
+# middleware extensions to build for python support.
+#
+# Reference:
+# * https://matrix-org.github.io/synapse/latest/setup/installation.html#debianubunturaspbian
+# * https://matrix-org.github.io/synapse/latest/postgres.html
+
+matrix_synapse_default_packages:
+  - 'build-essential'
+  - 'python3-dev'
+  - 'python3-pip'
+  - 'python3-setuptools'
+  - 'libpq5'
+  - 'sqlite3'
+  - 'libffi-dev'
+  - 'libssl-dev'
+  - 'virtualenv'
+  - 'libjpeg-dev'
+  - 'libxslt1-dev'
+
+###############################################################################
+# Default Matrix Configuration Root
+###############################################################################
+# Default install location for matrix installs.
+
+matrix_default_install_dir: '/etc/matrix-synapse'
+matrix_default_data_dir: '/var/lib/matrix-synapse'
+
+###############################################################################
+# Default Matrix Listners
+###############################################################################
+# Default listener configuration for vanilla role install. This restricts to
+# using IPv4 on 8008 for all network connections.
+
+matrix_default_synapse_listeners:
+  - port: 8008
+    tls: false
+    type: 'http'
+    x_forwarded: true
+    bind_addresses:
+      - '0.0.0.0'
+    resources:
+      - names:
+          - 'client'
+          - 'federation'
+        compress: false
+
+###############################################################################
+# Matrix Repository
+###############################################################################
+# GPG keys used to sign matrix.org reelases.
+#
+# Reference:
+# * https://matrix-org.github.io/synapse/latest/setup/installation.html
+
+matrix_gpg_key_url: 'https://packages.matrix.org/debian/matrix-org-archive-keyring.gpg'
+matrix_gpg_key_id: 'AAF9AE843A7584B5A3E4CD2BCF45A512DE2DA058'
+
+###############################################################################
+# Default Matrix User Account
+###############################################################################
+# Default user settings if an matrix user is force created.
+#
+# Logins are disabled.
+
+matrix_default_user:
+  name: 'matrix-synapse'
+  group: 'nogroup'
+  uid: 905
+  shell: '/usr/sbin/nologin'
+  home: '/var/lib/matrix-synapse'
+  comment: 'matrix system account,,,'
+  create_home: false
+  password: '!'
+  password_lock: true
+  update_password: 'always'
+  expires: -1
+  system: true
